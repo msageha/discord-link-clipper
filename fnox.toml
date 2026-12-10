@@ -1,0 +1,7 @@
+# template の daemon (解決した secret をメモリに保持する) は使わない。Keychain は毎回の読み出しに確認を挟まないので
+# 保持する利点が無く、launchd から起動したときに token を持ったプロセスが bot とは別に残るだけになる。
+[providers]
+keychain = { type = "keychain", service = "discord-link-clipper" }
+
+[secrets]
+DISCORD_BOT_TOKEN = { provider = "keychain", value = "DISCORD_BOT_TOKEN", description = "Discord bot の token" }

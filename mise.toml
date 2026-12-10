@@ -1,0 +1,141 @@
+# exact version で pin し、latest にしない (Renovate が mise.lock と合わせて更新する)。
+# Python 本体は mise ではなく uv が管理する (.python-version と pyproject.toml の requires-python に従って取得する)。
+[tools]
+uv = "0.13.10"
+prek = "0.5.12"
+jactionlint = "v2.7.0"
+dprint = "0.65.0"
+fnox = "v1.50.0"
+gitleaks = "8.30.1"
+typos = "1.52.2"
+zizmor = "1.33.1"
+# jactionlint は PATH の shellcheck で run: を検査するため、ローカルと CI で揃えて pin する
+shellcheck = "0.11.0"
+# template-diff task と claude-sweep の reusable workflow が使う
+gh = "2.106.0"
+
+# DISCORD_CHANNEL_ID と NOTES_DIR はマシンごとの値なので、追跡しない mise.local.toml の [env] に書く。
+# DISCORD_BOT_TOKEN は fnox.toml の keychain provider で macOS の Keychain に置く。
+[env]
+_.python.venv = { path = ".venv" }
+
+[tasks.start]
+description = "bot を手前で起動する"
+run = "fnox exec --only DISCORD_BOT_TOKEN --if-missing error -- uv run --locked python src/main.py"
+
+[tasks.install-agent]
+description = "ログイン中に bot を常駐させる launchd の agent を登録し、(再) 起動する"
+# launchd は login shell の PATH を引き継がないので、実行時の PATH (mise・claude の場所) を plist に書き込む。
+# パスに XML の特殊文字があっても壊れないよう、plist は plutil で組み立て、出来上がってから差し替える。
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+label=com.github.msageha.discord-link-clipper
+plist="$HOME/Library/LaunchAgents/$label.plist"
+log="$HOME/Library/Logs/discord-link-clipper.log"
+command -v claude >/dev/null || { echo "claude is not on PATH" >&2; exit 1; }
+mkdir -p "$(dirname "$plist")" "$(dirname "$log")"
+tmp="$plist.tmp"
+plutil -create xml1 "$tmp"
+plutil -insert Label -string "$label" "$tmp"
+plutil -insert ProgramArguments -array "$tmp"
+plutil -insert ProgramArguments.0 -string "$(command -v mise)" "$tmp"
+plutil -insert ProgramArguments.1 -string run "$tmp"
+plutil -insert ProgramArguments.2 -string start "$tmp"
+plutil -insert WorkingDirectory -string "$PWD" "$tmp"
+plutil -insert EnvironmentVariables -dictionary "$tmp"
+plutil -insert EnvironmentVariables.PATH -string "$PATH" "$tmp"
+plutil -insert RunAtLoad -bool true "$tmp"
+plutil -insert KeepAlive -bool true "$tmp"
+plutil -insert ThrottleInterval -integer 30 "$tmp"
+plutil -insert StandardOutPath -string "$log" "$tmp"
+plutil -insert StandardErrorPath -string "$log" "$tmp"
+plutil -lint "$tmp" >/dev/null
+mv "$tmp" "$plist"
+launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+launchctl bootstrap "gui/$(id -u)" "$plist"
+echo "Installed $plist (log: $log)"
+"""
+
+[tasks.uninstall-agent]
+description = "launchd の agent を止めて登録を外す"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+label=com.github.msageha.discord-link-clipper
+launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+rm -f "$HOME/Library/LaunchAgents/$label.plist"
+"""
+
+[tasks.lint]
+description = "Python の lint・整形・型を検査する"
+# 1 つ目の失敗で止めず、全部の検査の結果を出してから失敗を返す。
+run = """
+#!/usr/bin/env bash
+status=0
+uv run --locked ruff check . || status=1
+uv run --locked ruff format --check . || status=1
+uv run --locked ty check || status=1
+exit "$status"
+"""
+
+[tasks.format]
+description = "Python のソースを整形し、import を並べ替える"
+# ruff format は import を並べ替えないので、import の並びの規則 (I) の修正を先に適用する。
+run = [
+  "uv run --locked ruff check --select I --fix .",
+  "uv run --locked ruff format .",
+]
+
+[tasks.pre-commit]
+description = "全ファイルに pre-commit の hook を実行する (CI の prek job のうち online の検査を除く部分)"
+# no-commit-to-branch は検証ではないので、main を checkout したままでも検証できるよう外す。
+# SKIP= の環境変数ではなく option で外すのは、Windows の cmd で動かないため
+run = "prek run --all-files --skip no-commit-to-branch"
+
+[tasks.docs]
+description = "README.md のタスク一覧を mise.toml から生成し直す"
+run = "mise generate task-docs --inject --output README.md"
+
+[tasks.template-diff]
+description = "共通ファイルを dope-corp/template の main と比べて差分を表示する"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+repo="dope-corp/template"
+# 比べる対象は template の main にあるファイル。README.md / CODEOWNERS / mise.lock はリポジトリごとに書き換えるので比べない
+# 一覧と内容を同じ版で比べ、パスを URL に埋め込まないよう、内容は blob の SHA で取得する
+entries="$(gh api "repos/${repo}/git/trees/main?recursive=1" \
+  --jq '.tree[] | select(.type == "blob") | select(.path != "README.md" and .path != ".github/CODEOWNERS" and .path != "mise.lock") | "\(.sha)\t\(.path)"')"
+upstream="$(mktemp)"
+trap 'rm -f "${upstream}"' EXIT
+failed=0
+while IFS=$'\t' read -r sha f; do
+  if [[ ! -f "${f}" ]]; then
+    echo "!! ${f}: missing locally"
+    continue
+  fi
+  # 取得できないファイルは比べられていないので、最後に失敗にする
+  if ! gh api "repos/${repo}/git/blobs/${sha}" -H 'Accept: application/vnd.github.raw+json' > "${upstream}"; then
+    echo "!! ${f}: fetch failed" >&2
+    failed=1
+    continue
+  fi
+  diff -u --label "template/${f}" --label "${f}" "${upstream}" "${f}" || true
+done <<< "${entries}"
+exit "${failed}"
+'''
+
+[hooks]
+# git hook を登録し、lint の hook と bot が使う Python の依存を入れる
+postinstall = "prek install && uv sync --locked"
+
+[settings]
+lockfile = true
+# 版を固定しない指定の tool を lockFileMaintenance の mise lock --bump が上げるとき、公開から 7 日未満の版を選ばない
+minimum_release_age = "7d"
+
+# 手元でも CI の --locked と同じく mise.lock に無い版を拒否する。[settings] の locked はユーザーのグローバルな
+# tool にも効くので、このリポジトリの tool だけに効く tool_config に置く
+[tool_config]
+locked = true

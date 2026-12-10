@@ -1,0 +1,85 @@
+[project]
+name = "discord-link-clipper"
+version = "0.1.0"
+description = "Discord に投稿されたリンクを要約して Obsidian の vault に Markdown で保存する bot"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+  "discord.py>=2.7.1",
+  # HTTP の取得は discord.py が依存する aiohttp で行い、別の HTTP client を足さない。
+  "aiohttp>=3.13",
+  "trafilatura>=2.4.0",
+  "yt-dlp>=2026.11",
+  # Apple Silicon の GPU (Metal) で文字起こしする。
+  "mlx-whisper>=0.4.3",
+  "pydantic>=2.14",
+  "pydantic-settings>=2.16",
+  "pyyaml>=6.0.4",
+  "av>=19.0",
+]
+
+[dependency-groups]
+dev = [
+  "ruff>=0.17",
+  "ty>=0.0.99",
+]
+
+[tool.uv]
+exclude-newer = "7 days"
+package = false
+# mlx-whisper は torch を依存に持つが、torch を使うのはモデルの変換 (mlx_whisper.torch_whisper) だけで、文字起こしでは import しない。
+# Linux では CUDA のライブラリ (数 GB) まで入り、CI の依存の導入が重くなるので、どの環境にも入れない。
+override-dependencies = ["torch; sys_platform == 'never'"]
+
+# UV_INDEX_URL やユーザー設定の index の有無で uv.lock の registry が変わらないよう、それらより優先される index を宣言する。
+[[tool.uv.index]]
+name = "flatt"
+url = "https://pypi.flatt.tech/simple/"
+default = true
+
+[tool.ruff]
+line-length = 88
+src = ["src"]
+
+[tool.ruff.lint]
+select = [
+  "A",
+  "ANN",
+  "ARG",
+  "ASYNC",
+  "B",
+  "BLE",
+  "C4",
+  "DTZ",
+  "E",
+  "F",
+  "FBT",
+  "FURB",
+  "G",
+  "I",
+  "LOG",
+  "N",
+  "PERF",
+  "PIE",
+  "PL",
+  "PTH",
+  "RET",
+  "RUF",
+  "S",
+  "SIM",
+  "TID",
+  "UP",
+  "W",
+]
+ignore = [
+  # 折り返せない日本語の説明文があるので、行長は formatter の整形だけに任せる。
+  "E501",
+  # 関数の引数は keyword-only で名前を付けて渡すので、数の上限は設けない。
+  "PLR0913",
+]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ty.environment]
+root = ["./src"]
