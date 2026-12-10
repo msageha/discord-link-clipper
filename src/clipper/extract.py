@@ -227,9 +227,9 @@ def _extract_tiktok(url: str) -> Content:
     timestamp = info.get("timestamp")
     return Content(
         source=Source.TIKTOK,
-        # 共有の経路で付く query の違いで別のノートにならないよう、投稿者と ID から URL を組む。
-        # 投稿者が分からないときの "_" は yt-dlp と同じ。
-        url=f"https://www.tiktok.com/@{info.get('uploader') or '_'}/video/{info['id']}",
+        # 共有の経路で付く query や投稿者の改名で別のノートにならないよう、動画の ID だけから URL を組む。
+        # ユーザー名を空にした /@/video/<id> も、TikTok はその動画のページとして開く。
+        url=f"https://www.tiktok.com/@/video/{info['id']}",
         title="",
         author=info.get("uploader") or info.get("channel") or "",
         published=_local_date(timestamp) if timestamp is not None else None,

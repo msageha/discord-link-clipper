@@ -37,9 +37,10 @@ def scan_notes(notes_dir: Path) -> NotesIndex:
         except FileNotFoundError:
             # iCloud の同期や Obsidian での整理で、一覧を取った後に移動・削除されたノート。
             continue
-        except yaml.YAMLError, UnicodeDecodeError:
+        except yaml.YAMLError, ValueError:
             # 手で編集されたノートの frontmatter が壊れていても、ほかのリンクの取り込みは止めない。
-            # そのノートは重複の判定とタグの候補から外れるだけになる。
+            # そのノートは重複の判定とタグの候補から外れるだけになる。ValueError は、UTF-8 でないファイル
+            # (UnicodeDecodeError) と、存在しない日付 (2026-02-31 など) を YAML が日付に変換するときに起きる。
             logger.warning("Skipping note with unreadable frontmatter: %s", path.name)
             continue
         if isinstance(url := frontmatter.get("url"), str):

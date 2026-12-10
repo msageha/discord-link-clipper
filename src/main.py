@@ -38,7 +38,7 @@ class ClipperBot(discord.Client):
         try:
             channel = await self._fetch_channel()
             async for message in channel.history(limit=None, oldest_first=True):
-                if message.author.bot or _is_processed(message):
+                if _is_processed(message):
                     continue
                 try:
                     await self._clip_message(message, retry=False)

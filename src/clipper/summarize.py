@@ -106,12 +106,12 @@ async def summarize(content: Content, *, known_tags: Collection[str]) -> Summary
         result = json.loads(stdout)
     except ValueError as error:
         raise SummarizeError(f"claude returned non-JSON output: {error}") from error
-    if (
-        not isinstance(result, dict)
-        or result.get("is_error")
-        or "structured_output" not in result
-    ):
-        raise SummarizeError(f"claude returned no summary: {str(result)[:500]}")
+    if not isinstance(result, dict):
+        raise SummarizeError(f"claude returned unexpected output: {str(result)[:500]}")
+    if result.get("is_error") or "structured_output" not in result:
+        raise SummarizeError(
+            f"claude returned no summary: {str(result.get('result'))[:500]}"
+        )
     try:
         summary = Summary.model_validate(result["structured_output"])
     except ValidationError as error:
