@@ -79,7 +79,9 @@ class ClipperBot(discord.Client):
         return channel
 
     async def _clip_message(self, message: discord.Message, *, retry: bool) -> None:
-        if message.author.bot:
+        # リンクの無いメッセージは、最新の状態を取り直す前に外す。起動時の取り込みは履歴全体を見るので、
+        # 取り直すと会話のメッセージごとに Discord API を呼ぶことになる。
+        if message.author.bot or not find_urls(message.content):
             return
         async with self._lock:
             # 待っている間に別の経路 (起動時の取り込み・再試行) で処理されたり、編集されたりしていないか、
