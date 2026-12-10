@@ -20,9 +20,11 @@ async def clip(
     """URL の内容を要約してノートに保存し、ノートのパスを返す。同じ URL のノートがあれば置き換える。
 
     同じ notes_dir への呼び出しは直列に行う (並行すると、同じ URL のノートが重複して作られうる)。
+    下の例外のほかに、通信のエラーと、外部のサービスの応答が想定と違うときの解析のエラーをそのまま送出する。
 
     Raises:
-        ClipError: 内容の取り出し・要約に失敗した。
+        ExtractError: リンク先から内容を取り出せなかった。
+        SummarizeError: 内容を要約できなかった。
     """
     content = await extract(url, session=session)
     known_tags = (await asyncio.to_thread(scan_notes, notes_dir)).tags

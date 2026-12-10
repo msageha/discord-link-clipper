@@ -41,13 +41,12 @@ _X_HOSTS = frozenset(
 )
 # /<user>/status/<id> のほかに、ユーザー名を含まない /i/web/status/<id> の形がある。
 _X_STATUS_PATH = re.compile(r"^/(?:i/web|[^/]+)/status/(\d+)")
-# 動画 1 本を指す TikTok の URL の path。共有の短縮 URL (vm.tiktok.com など) は host で判定する。
-# プロフィールや LIVE の URL は、yt-dlp に渡すと投稿の一覧の列挙や配信の終わりまで待つことになるので受け付けない。
-_TIKTOK_VIDEO_PATH = re.compile(r"^/(?:@[^/]+/video/\d+|t/[^/]+|v/\d+)")
-_TIKTOK_SHORT_LINK_HOSTS = frozenset({"vm.tiktok.com", "vt.tiktok.com"})
+# yt-dlp に使わせる extractor (動画 1 本と共有の短縮 URL)。プロフィール・LIVE (投稿の列挙や配信の終わりまで待つ) と、
+# 短縮 URL の転送先が TikTok の外のときの generic extractor (任意の宛先を取得する) は使わせない。
+_TIKTOK_EXTRACTORS = ["tiktok", r"vm\.tiktok"]
 _FXTWITTER_STATUS_URL = "https://api.fxtwitter.com/2/status/{status_id}"
-# FxTwitter の応答にある動画の URL は X の CDN のもの。ほかの宛先からは取得しない。
-_X_VIDEO_HOST_SUFFIX = ".twimg.com"
+# FxTwitter の応答にある画像・動画の URL は X の CDN のもの。ほかの宛先は取得もノートへの埋め込みもしない。
+_X_MEDIA_HOST_SUFFIX = ".twimg.com"
 _API_TIMEOUT = aiohttp.ClientTimeout(total=30)
 # リダイレクトを含めた記事の取得全体の期限。
 _ARTICLE_TIMEOUT_SECONDS = 60
@@ -76,7 +75,7 @@ class _PublicAddressResolver(aiohttp.ThreadedResolver):
         public = [
             address
             for address in addresses
-            if ipaddress.ip_address(address["host"]).is_global
+            if _is_public_address(ipaddress.ip_address(address["host"]))
         ]
         if not public:
             # aiohttp はエラーの表示に strerror を使うので、errno と合わせて渡す。
@@ -84,8 +83,15 @@ class _PublicAddressResolver(aiohttp.ThreadedResolver):
         return public
 
 
+def _is_public_address(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    # is_global は multicast の一部と、廃止された IPv6 の site-local (fec0::/10) を含むので、別に除く。
+    if isinstance(address, ipaddress.IPv6Address) and address.is_site_local:
+        return False
+    return address.is_global and not address.is_multicast
+
+
 def create_session() -> aiohttp.ClientSession:
-    """リンク先の取得に使う session を作る。接続先は公開アドレスに限る。"""
+    """リンク先の取得に使う session を作る。名前で指す接続先は公開アドレスに限る。"""
     # trust_env を有効にすると ~/.netrc の認証情報が任意の宛先に送られうるので、既定の無効のままにする。
     return aiohttp.ClientSession(
         connector=aiohttp.TCPConnector(resolver=_PublicAddressResolver())
@@ -119,10 +125,6 @@ async def extract(url: str, *, session: aiohttp.ClientSession) -> Content:
     if host in _X_HOSTS and (match := _X_STATUS_PATH.match(parts.path)):
         return await _extract_x_status(match.group(1), session=session)
     if host == "tiktok.com" or host.endswith(".tiktok.com"):
-        if host not in _TIKTOK_SHORT_LINK_HOSTS and not _TIKTOK_VIDEO_PATH.match(
-            parts.path
-        ):
-            raise ExtractError(f"Not a TikTok video URL: {url}")
         return await asyncio.to_thread(_extract_tiktok, url)
     return await _extract_article(url, session=session)
 
@@ -132,7 +134,9 @@ async def _extract_x_status(
 ) -> Content:
     # X の公式 API は有料なので、認証なしで投稿を JSON で返す FxTwitter の API を使う。
     async with session.get(
-        _FXTWITTER_STATUS_URL.format(status_id=status_id), timeout=_API_TIMEOUT
+        _FXTWITTER_STATUS_URL.format(status_id=status_id),
+        timeout=_API_TIMEOUT,
+        allow_redirects=False,
     ) as response:
         if response.status != HTTPStatus.OK:
             raise ExtractError(
@@ -150,6 +154,9 @@ async def _extract_x_status(
     media = status.get("media") or {}
     photos = media.get("photos", [])
     videos = media.get("videos", [])
+    images = [photo["url"] for photo in photos] + [
+        video["thumbnail_url"] for video in videos if video.get("thumbnail_url")
+    ]
     transcripts = [
         await _transcribe_remote_video(video["url"], session=session)
         for video in videos
@@ -157,22 +164,31 @@ async def _extract_x_status(
     author = status["author"]
     return Content(
         source=Source.X,
-        url=status["url"],
+        # ユーザー名を含む URL は改名で変わるので、投稿の ID だけで決まる URL にする。
+        url=f"https://x.com/i/status/{status_id}",
         title="",
         author=f"{author['name']} (@{author['screen_name']})",
-        published=datetime.fromtimestamp(status["created_timestamp"], UTC).date(),
+        published=_local_date(status["created_timestamp"]),
         body=body,
         transcript="\n\n".join(text for text in transcripts if text),
-        images=[photo["url"] for photo in photos]
-        + [video["thumbnail_url"] for video in videos if video.get("thumbnail_url")],
+        images=[url for url in images if _is_x_media_url(url)],
     )
 
 
-async def _transcribe_remote_video(url: str, *, session: aiohttp.ClientSession) -> str:
+def _is_x_media_url(url: str) -> bool:
     parts = urlsplit(url)
-    if parts.scheme != "https" or not (parts.hostname or "").endswith(
-        _X_VIDEO_HOST_SUFFIX
-    ):
+    return parts.scheme == "https" and (parts.hostname or "").endswith(
+        _X_MEDIA_HOST_SUFFIX
+    )
+
+
+def _local_date(timestamp: float) -> date:
+    # ファイル名の日付・clipped と同じく、Mac のローカル時刻の日付にする。
+    return datetime.fromtimestamp(timestamp, UTC).astimezone().date()
+
+
+async def _transcribe_remote_video(url: str, *, session: aiohttp.ClientSession) -> str:
+    if not _is_x_media_url(url):
         raise ExtractError(f"Unexpected video URL from FxTwitter: {url}")
     with tempfile.TemporaryDirectory() as tmp_dir:
         video_path = Path(tmp_dir) / "video"
@@ -198,28 +214,25 @@ def _extract_tiktok(url: str) -> Content:
             "quiet": True,
             "noprogress": True,
             "socket_timeout": 30,
-            # 短縮 URL の転送先がプロフィールだったとき、拒否する前に各投稿の詳細を取得しない。
-            "extract_flat": "in_playlist",
+            "allowed_extractors": _TIKTOK_EXTRACTORS,
         }
         try:
             with yt_dlp.YoutubeDL(options) as ydl:
-                info = ydl.extract_info(url, download=False)
-                # プロフィールの URL (複数の動画) や配信中の LIVE (終わるまでダウンロードが続く) は扱わない。
-                if info.get("_type", "video") != "video" or info.get("is_live"):
-                    raise ExtractError(f"Not a single TikTok video: {url}")
-                info = ydl.process_ie_result(info, download=True)
+                info = ydl.extract_info(url, download=True)
         except DownloadError as error:
             raise ExtractError(f"yt-dlp failed for {url}: {error}") from error
         transcript = transcribe(Path(info["requested_downloads"][0]["filepath"]))
 
-    upload_date = info.get("upload_date")
+    # yt-dlp の upload_date は UTC の日付なので、投稿の時刻からローカルの日付を求める。
+    timestamp = info.get("timestamp")
     return Content(
         source=Source.TIKTOK,
-        url=info["webpage_url"],
+        # 共有の経路で付く query や投稿者の改名で別のノートにならないよう、動画の ID だけから URL を組む。
+        # ユーザー名を空にした /@/video/<id> も、TikTok はその動画のページとして開く。
+        url=f"https://www.tiktok.com/@/video/{info['id']}",
         title="",
         author=info.get("uploader") or info.get("channel") or "",
-        # yt-dlp は日付を YYYYMMDD の形式で返す。
-        published=date.fromisoformat(upload_date) if upload_date else None,
+        published=_local_date(timestamp) if timestamp is not None else None,
         body=info.get("description") or "",
         transcript=transcript,
         # TikTok のサムネイルの URL は署名付きで期限が切れるので、ノートに埋め込まない。
@@ -267,9 +280,11 @@ async def _fetch_public_html(
     try:
         async with asyncio.timeout(_ARTICLE_TIMEOUT_SECONDS):
             for _ in range(_MAX_REDIRECTS + 1):
-                await _ensure_public_destination(url)
+                # aiohttp が接続に使うのと同じ、yarl で正規化した URL の host で宛先を確かめる。
+                request_url = URL(url)
+                _ensure_public_destination(request_url)
                 async with session.get(
-                    url, headers=_ARTICLE_HEADERS, allow_redirects=False
+                    request_url, headers=_ARTICLE_HEADERS, allow_redirects=False
                 ) as response:
                     location = response.headers.get("Location")
                     if response.status in _REDIRECT_STATUSES and location:
@@ -310,14 +325,20 @@ def _decode_html(html: bytearray, charset: str | None) -> str | bytes:
         return bytes(html)
 
 
-async def _ensure_public_destination(url: str) -> None:
-    parts = urlsplit(url)
-    if parts.scheme not in {"http", "https"} or not parts.hostname:
+def _ensure_public_destination(url: URL) -> None:
+    if url.scheme not in {"http", "https"} or not url.raw_host:
         raise ExtractError(f"Unsupported URL: {url}")
     # 名前の宛先は _PublicAddressResolver が絞る。IP アドレスの宛先は resolver を通らないので、ここで確かめる。
+    # urlsplit では名前に見える host (全角数字など) も、yarl の正規化で IP アドレスになりうる。
     try:
-        address = ipaddress.ip_address(parts.hostname)
+        address = ipaddress.ip_address(url.raw_host)
     except ValueError:
+        # aiohttp は : を含む host を IP アドレスとして resolver を通さずに使うので、解析できなければ拒否する。
+        if ":" in url.raw_host:
+            raise ExtractError(f"Unsupported IP address: {url.raw_host}") from None
         return
-    if not address.is_global:
-        raise ExtractError(f"{parts.hostname} is not a public address")
+    # zone ID は LAN 内の宛先を指すためのもので、公開アドレスには付かない。
+    if isinstance(address, ipaddress.IPv6Address) and address.scope_id is not None:
+        raise ExtractError(f"{url.raw_host} is not a public address")
+    if not _is_public_address(address):
+        raise ExtractError(f"{url.raw_host} is not a public address")

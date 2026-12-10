@@ -1,10 +1,6 @@
-class ClipError(Exception):
-    """リンクの取り込みに失敗した。"""
-
-
-class ExtractError(ClipError):
+class ExtractError(Exception):
     """リンク先から内容を取り出せなかった。"""
 
 
-class SummarizeError(ClipError):
+class SummarizeError(Exception):
     """内容を要約できなかった。"""

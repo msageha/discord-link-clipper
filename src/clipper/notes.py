@@ -10,8 +10,8 @@ from clipper.models import Content, Summary
 
 logger = logging.getLogger(__name__)
 
-# ファイル名に使えない文字と、Obsidian のリンクの記法と衝突する文字。
-_FILENAME_UNSAFE = re.compile(r'[\\/:*?"<>|#^\[\]\s]+')
+# ファイル名に使えない文字、表示されない制御文字 (C0・DEL・C1)、Obsidian のリンクの記法と衝突する文字。
+_FILENAME_UNSAFE = re.compile(r'[\\/:*?"<>|#^\[\]\s\x00-\x1f\x7f-\x9f]+')
 _MAX_FILENAME_TITLE_CHARS = 80
 # 外部の文章と LLM の出力に含まれる Markdown・Obsidian の記法 (画像の埋め込み・HTML・#タグ・コメント・数式など)。
 # そのまま書くと、ノートを開いたときに外部の画像を読み込んだり、vault のタグが増えたりする。
@@ -37,10 +37,11 @@ def scan_notes(notes_dir: Path) -> NotesIndex:
         except FileNotFoundError:
             # iCloud の同期や Obsidian での整理で、一覧を取った後に移動・削除されたノート。
             continue
-        except yaml.YAMLError:
+        except yaml.YAMLError, ValueError:
             # 手で編集されたノートの frontmatter が壊れていても、ほかのリンクの取り込みは止めない。
-            # そのノートは重複の判定とタグの候補から外れるだけになる。
-            logger.warning("Skipping note with invalid frontmatter: %s", path.name)
+            # そのノートは重複の判定とタグの候補から外れるだけになる。ValueError は、UTF-8 でないファイル
+            # (UnicodeDecodeError) と、存在しない日付 (2026-02-31 など) を YAML が日付に変換するときに起きる。
+            logger.warning("Skipping note with unreadable frontmatter: %s", path.name)
             continue
         if isinstance(url := frontmatter.get("url"), str):
             paths_by_url[url] = path
@@ -126,7 +127,9 @@ def _render_note(
         f"![](<{url}>)\n" for url in content.images if _EMBEDDABLE_IMAGE_URL.match(url)
     )
     key_points = "".join(
-        f"- {_escape_markdown(point)}\n" for point in summary.key_points
+        # 改行を含む項目はリストから外れるので、1 行にまとめる。
+        f"- {_escape_markdown(' '.join(point.split()))}\n"
+        for point in summary.key_points
     )
     original = _quote_callout("本文", content.body) + _quote_callout(
         "文字起こし", content.transcript
