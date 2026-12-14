@@ -107,7 +107,7 @@ claude setup-token
 gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo msageha/discord-link-clipper
 ```
 
-`claude setup-token` の token は発行から 1 年で失効するので、失効する前に発行し直して secret を更新します。template 側で後から変わった共通ファイルは `mise run template-diff` で比べて取り込みます。
+`claude setup-token` の token は発行から 1 年で失効するので、失効する前に発行し直して secret を更新します。
 
 ## タスク
 
@@ -150,12 +150,6 @@ Python の lint・整形・型を検査する
 - **Usage:** `start`
 
 bot を手前で起動する
-
-## `template-diff`
-
-- **Usage:** `template-diff`
-
-共通ファイルを dope-corp/template の main と比べて差分を表示する
 
 ## `uninstall-agent`
 
