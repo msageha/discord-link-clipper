@@ -5,7 +5,7 @@ rules:
   # ubuntu-latest は GitHub が新しい image に切り替えるが、job が使うのは mise で pin したツールと git・gh だけで
   # 影響が小さいので、版を固定して更新の PR を毎回レビューする手間をかけない
   mutable-runner-label: off
-  # 使う action だけを並べ、新しい action は明示して足す。org の Actions 許可設定 (README「GitHub リポジトリ設定」) より広げない
+  # 使う action だけを並べ、新しい action は明示して足す。リポジトリの Actions 許可設定 (README「GitHub リポジトリ設定」) より広げない
   forbidden-uses:
     allow:
       - actions/checkout

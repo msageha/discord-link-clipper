@@ -32,7 +32,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # org の Actions 許可設定で jdx/mise-action@* を許可している必要がある。
+      # リポジトリの Actions 許可設定で jdx/mise-action@* を許可している必要がある。
       # mise.lock があると --locked で install するので、mise.toml と食い違えばここで失敗する
       - name: Install mise
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
