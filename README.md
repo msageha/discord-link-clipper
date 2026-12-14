@@ -80,27 +80,27 @@ bot が止まっていた間に投稿されたメッセージは、次の起動�
 
 [dope-corp/template](https://github.com/dope-corp/template) の構成 (mise・fnox・prek の git hook・CI・Renovate・Claude Code) に、Python の検査を足しています。hook・CI・Renovate・Claude Code の詳細は template の README にあり、ここにはこのリポジトリで違う点だけを書きます。
 
-| 対象     | このリポジトリでの扱い                                                                                                                                                                                                                                                      |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Python   | uv が `.python-version` の版を入れ、依存を `uv.lock` で固定する。`pyproject.toml` の `exclude-newer` で、公開から 7 日未満の版は解決に使わない                                                                                                                              |
-| git hook | template の hook に、ruff による import の並べ替えと整形 (commit するファイルだけ) と、`mise run lint` (ruff・ty。Python・`pyproject.toml`・`uv.lock` の変更時) を足す                                                                                                      |
-| CI       | template と同じ `prek`・`gitleaks / gitleaks`・`pr-title / pr-title`。`prek` job が `mise run lint` も実行するので、`verify` job は置かない                                                                                                                                 |
-| Renovate | [dope-corp/.github の preset](https://github.com/dope-corp/.github/blob/main/renovate-preset.json) に、`uv.lock` の間接依存を更新する `lockFileMaintenance` (CI が通れば自動 merge) を足す。`.python-version` は依存の wheel の対応を確かめてから手で上げるので、更新しない |
-| secret   | `DISCORD_BOT_TOKEN` だけを fnox の keychain provider で macOS の Keychain に置く。template の fnox daemon は使わない                                                                                                                                                        |
+| 対象     | このリポジトリでの扱い                                                                                                                                                                                                                                                  |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Python   | uv が `.python-version` の版を入れ、依存を `uv.lock` で固定する。`pyproject.toml` の `exclude-newer` で、公開から 7 日未満の版は解決に使わない                                                                                                                          |
+| git hook | template の hook に、ruff による import の並べ替えと整形 (commit するファイルだけ) と、`mise run lint` (ruff・ty。Python・`pyproject.toml`・`uv.lock` の変更時) を足す                                                                                                  |
+| CI       | template と同じ `prek`・`gitleaks / gitleaks`・`pr-title / pr-title`。`prek` job が `mise run lint` も実行するので、`verify` job は置かない                                                                                                                             |
+| Renovate | [msageha/.github の preset](https://github.com/msageha/.github/blob/main/renovate-preset.json) に、`uv.lock` の間接依存を更新する `lockFileMaintenance` (CI が通れば自動 merge) を足す。`.python-version` は依存の wheel の対応を確かめてから手で上げるので、更新しない |
+| secret   | `DISCORD_BOT_TOKEN` だけを fnox の keychain provider で macOS の Keychain に置く。template の fnox daemon は使わない                                                                                                                                                    |
 
 ## GitHub リポジトリ設定
 
 個人アカウントの private リポジトリ (GitHub Free) です。template の README では organization が担う設定を、このリポジトリに直接行っています。
 
-| 設定                     | 内容                                                                                                                                                       |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| merge 方式               | squash のみ・commit title は PR タイトル・merge 後にブランチを削除・wiki 無効                                                                              |
-| Actions の許可           | GitHub 公式・verified creator と `jdx/mise-action@*`・`anthropics/claude-code-action@*`・dope-corp/.github の reusable workflow だけ。SHA pin を必須にする |
-| Actions の権限           | `GITHUB_TOKEN` の既定は読み取りだけ。`GITHUB_TOKEN` による PR の作成・承認を禁止する                                                                       |
-| GitHub App               | Renovate と Claude をこのリポジトリに入れる (それぞれの App の設定の Repository access で追加する)                                                         |
-| issue・PR の雛形         | アカウントの既定 ([msageha/.github](https://github.com/msageha/.github)) を使う                                                                            |
-| secret                   | `CLAUDE_CODE_OAUTH_TOKEN` をリポジトリの secret にする (下のコマンド)                                                                                      |
-| ruleset・secret scanning | private リポジトリの Free plan では使えない。main への commit は git hook が止め、secret は hook と CI の gitleaks で検出する                              |
+| 設定                     | 内容                                                                                                                                                     |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| merge 方式               | squash のみ・commit title は PR タイトル・merge 後にブランチを削除・wiki 無効                                                                            |
+| Actions の許可           | GitHub 公式・verified creator と `jdx/mise-action@*`・`anthropics/claude-code-action@*`・msageha/.github の reusable workflow だけ。SHA pin を必須にする |
+| Actions の権限           | `GITHUB_TOKEN` の既定は読み取りだけ。`GITHUB_TOKEN` による PR の作成・承認を禁止する                                                                     |
+| GitHub App               | Renovate と Claude をこのリポジトリに入れる (それぞれの App の設定の Repository access で追加する)                                                       |
+| issue・PR の雛形         | アカウントの既定 ([msageha/.github](https://github.com/msageha/.github)) を使う                                                                          |
+| secret                   | `CLAUDE_CODE_OAUTH_TOKEN` をリポジトリの secret にする (下のコマンド)                                                                                    |
+| ruleset・secret scanning | private リポジトリの Free plan では使えない。main への commit は git hook が止め、secret は hook と CI の gitleaks で検出する                            |
 
 ```sh
 claude setup-token
