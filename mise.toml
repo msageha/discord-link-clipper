@@ -2,17 +2,17 @@
 # Python 本体は mise ではなく uv が管理する (.python-version と pyproject.toml の requires-python に従って取得する)。
 [tools]
 uv = "0.13.10"
-prek = "0.5.12"
-jactionlint = "v2.7.0"
-dprint = "0.65.0"
-fnox = "v1.50.0"
+prek = "0.6.0"
+jactionlint = "v2.7.1"
+dprint = "0.66.1"
+fnox = "v1.51.0"
 gitleaks = "8.30.1"
-typos = "1.52.2"
+typos = "1.53.0"
 zizmor = "1.33.1"
 # jactionlint は PATH の shellcheck で run: を検査するため、ローカルと CI で揃えて pin する
-shellcheck = "0.11.0"
+shellcheck = "0.12.0"
 # template-diff task と claude-sweep の reusable workflow が使う
-gh = "2.106.0"
+gh = "2.106.1"
 
 # DISCORD_CHANNEL_ID と NOTES_DIR はマシンごとの値なので、追跡しない mise.local.toml の [env] に書く。
 # DISCORD_BOT_TOKEN は fnox.toml の keychain provider で macOS の Keychain に置く。
@@ -127,12 +127,14 @@ exit "${failed}"
 '''
 
 [hooks]
-# git hook を登録し、lint の hook と bot が使う Python の依存を入れる
-postinstall = "prek install && uv sync --locked"
+# lint の hook と bot が使う Python の依存を入れる。CI では git hook を入れない。CI は prek を直接実行し、
+# prek を入れない job では prek install が失敗して警告になる
+postinstall = '[ -n "${CI:-}" ] || prek install; uv sync --locked'
 
 [settings]
 lockfile = true
-# 版を固定しない指定の tool を lockFileMaintenance の mise lock --bump が上げるとき、公開から 7 日未満の版を選ばない
+# 手元の mise use / mise upgrade 等がリモートの候補から版を選ぶとき、公開日を取得できる版のうち公開から 7 日未満のものを選ばない。
+# Renovate の更新の猶予は preset の minimumReleaseAge が担う
 minimum_release_age = "7d"
 
 # 手元でも CI の --locked と同じく mise.lock に無い版を拒否する。[settings] の locked はユーザーのグローバルな
