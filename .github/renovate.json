@@ -1,16 +1,17 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>dope-corp/.github:renovate-preset#v2.0.0"],
-  "lockFileMaintenance": {
-    "enabled": true
-  },
+  "extends": ["github>msageha/.github:renovate-preset#v1.0.0"],
   "pyenv": {
     "description": ".python-version の Python の minor は、依存 (mlx・av 等の wheel) の対応を確かめてから手で上げる",
     "enabled": false
   },
+  "pep621": {
+    "description": "uv.lock の間接依存を作り直す。公開から 7 日の猶予は uv が pyproject.toml の exclude-newer で守る",
+    "lockFileMaintenance": { "enabled": true }
+  },
   "packageRules": [
     {
-      "description": "uv.lock の間接依存を lockFileMaintenance で更新する。Renovate はこの更新の公開日時を判定できず、minimumReleaseAge を付けると常に pending になるので外す。公開から 7 日の猶予は、uv が pyproject.toml の exclude-newer で、mise が mise.toml の minimum_release_age で守るので、CI が通れば自動 merge する",
+      "description": "lock file maintenance は更新後の版の公開日時を持たず、minimumReleaseAge を付けると常に pending になるので外し、CI が通れば自動 merge する",
       "matchUpdateTypes": ["lockFileMaintenance"],
       "minimumReleaseAge": null,
       "automerge": true,
