@@ -90,17 +90,17 @@ bot が止まっていた間に投稿されたメッセージは、次の起動�
 
 ## GitHub リポジトリ設定
 
-個人アカウントの private リポジトリ (GitHub Free) です。template の README では organization が担う設定を、このリポジトリに直接行っています。
+個人アカウントのリポジトリです。template の README では organization が担う設定を、このリポジトリに直接行っています。
 
-| 設定                     | 内容                                                                                                                                                     |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| merge 方式               | squash のみ・commit title は PR タイトル・merge 後にブランチを削除・wiki 無効                                                                            |
-| Actions の許可           | GitHub 公式・verified creator と `jdx/mise-action@*`・`anthropics/claude-code-action@*`・msageha/.github の reusable workflow だけ。SHA pin を必須にする |
-| Actions の権限           | `GITHUB_TOKEN` の既定は読み取りだけ。`GITHUB_TOKEN` による PR の作成・承認を禁止する                                                                     |
-| GitHub App               | Renovate と Claude をこのリポジトリに入れる (それぞれの App の設定の Repository access で追加する)                                                       |
-| issue・PR の雛形         | アカウントの既定 ([msageha/.github](https://github.com/msageha/.github)) を使う                                                                          |
-| secret                   | `CLAUDE_CODE_OAUTH_TOKEN` をリポジトリの secret にする (下のコマンド)                                                                                    |
-| ruleset・secret scanning | private リポジトリの Free plan では使えない。main への commit は git hook が止め、secret は hook と CI の gitleaks で検出する                            |
+| 設定                | 内容                                                                                                                                                     |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| merge 方式          | squash のみ・commit title は PR タイトル・merge 後にブランチを削除・wiki 無効                                                                            |
+| Actions の許可      | GitHub 公式・verified creator と `jdx/mise-action@*`・`anthropics/claude-code-action@*`・msageha/.github の reusable workflow だけ。SHA pin を必須にする |
+| Actions の権限      | `GITHUB_TOKEN` の既定は読み取りだけ。`GITHUB_TOKEN` による PR の作成・承認を禁止する                                                                     |
+| GitHub App          | Renovate と Claude をこのリポジトリに入れる (それぞれの App の設定の Repository access で追加する)                                                       |
+| issue・PR の雛形    | アカウントの既定 ([msageha/.github](https://github.com/msageha/.github)) を使う                                                                          |
+| secret              | `CLAUDE_CODE_OAUTH_TOKEN` をリポジトリの secret にする (下のコマンド)                                                                                    |
+| main・secret の保護 | main への commit は git hook が止め、secret は hook と CI の gitleaks で検出する                                                                         |
 
 ```sh
 claude setup-token
@@ -108,6 +108,12 @@ gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo msageha/discord-link-clipper
 ```
 
 `claude setup-token` の token は発行から 1 年で失効するので、失効する前に発行し直して secret を更新します。
+
+## ライセンス
+
+Copyright (C) 2026 Mizuki Sango (msageha)
+
+[AGPL-3.0-only](LICENSE) で公開しています。配布するときや、改変版をネットワーク越しに使わせるときは、著作権表示を残し、その相手にソースコードを同じライセンスで提供する必要があります。
 
 ## タスク
 
