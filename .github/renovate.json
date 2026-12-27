@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>msageha/.github:renovate-preset#v1.0.1"],
+  "extends": ["github>msageha/.github:renovate-preset#v1.1.4"],
   "pyenv": {
     "description": ".python-version の Python の minor は、依存 (mlx・av 等の wheel) の対応を確かめてから手で上げる",
     "enabled": false
