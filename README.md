@@ -84,7 +84,7 @@ bot が止まっていた間に投稿されたメッセージは、次の起動�
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Python   | uv が `.python-version` の版を入れ、依存を `uv.lock` で固定する。`pyproject.toml` の `exclude-newer` で、公開から 7 日未満の版は解決に使わない                                                                                                                          |
 | git hook | template の hook に、ruff による import の並べ替えと整形 (commit するファイルだけ) と、`mise run lint` (ruff・ty。Python・`pyproject.toml`・`uv.lock` の変更時) を足す                                                                                                  |
-| CI       | template と同じ `prek`・`gitleaks / gitleaks`・`pr-title / pr-title`。`prek` job が `mise run lint` も実行するので、`verify` job は置かない                                                                                                                             |
+| CI       | template と同じ `prek`・`actions-lint / zizmor`・`actions-lint / arbitre`・`gitleaks / gitleaks`・`pr-title / pr-title`。`prek` job が `mise run lint` も実行するので、`verify` job は置かない                                                                          |
 | Renovate | [msageha/.github の preset](https://github.com/msageha/.github/blob/main/renovate-preset.json) に、`uv.lock` の間接依存を更新する `lockFileMaintenance` (CI が通れば自動 merge) を足す。`.python-version` は依存の wheel の対応を確かめてから手で上げるので、更新しない |
 | secret   | `DISCORD_BOT_TOKEN` だけを fnox の keychain provider で macOS の Keychain に置く。template の fnox daemon は使わない                                                                                                                                                    |
 
@@ -92,17 +92,17 @@ bot が止まっていた間に投稿されたメッセージは、次の起動�
 
 個人アカウントのリポジトリです。template の README では organization が担う設定を、このリポジトリに直接行っています。
 
-| 設定             | 内容                                                                                                                                                                        |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| merge 方式       | squash のみ・commit title は PR タイトル・merge 後にブランチを削除・wiki 無効                                                                                               |
-| Actions の許可   | GitHub 公式・verified creator と `jdx/mise-action@*`・`anthropics/claude-code-action@*`・msageha/.github の reusable workflow だけ。SHA pin を必須にする                    |
-| Actions の権限   | `GITHUB_TOKEN` の既定は読み取りだけ。`GITHUB_TOKEN` による PR の作成・承認を禁止する                                                                                        |
-| GitHub App       | Renovate と Claude をこのリポジトリに入れる (それぞれの App の設定の Repository access で追加する)                                                                          |
-| issue・PR の雛形 | アカウントの既定 ([msageha/.github](https://github.com/msageha/.github)) を使う                                                                                             |
-| secret           | `CLAUDE_CODE_OAUTH_TOKEN` をリポジトリの secret にする (下のコマンド)                                                                                                       |
-| main の保護      | ruleset「Protect main」で、変更を PR の squash merge に限り、`prek`・`gitleaks / gitleaks`・`pr-title / pr-title` の成功を必須にする。main への commit は git hook も止める |
-| secret の検出    | secret scanning と push protection を有効にする。commit 時の hook と CI の gitleaks でも検出する                                                                            |
-| 脆弱性の報告     | private vulnerability reporting を有効にし、公開の issue を使わずに報告を受ける                                                                                             |
+| 設定             | 内容                                                                                                                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| merge 方式       | squash のみ・commit title は PR タイトル・merge 後にブランチを削除・wiki 無効                                                                                                                                                  |
+| Actions の許可   | GitHub 公式・verified creator と `jdx/mise-action@*`・`anthropics/claude-code-action@*`・msageha/.github の reusable workflow だけ。SHA pin を必須にする                                                                       |
+| Actions の権限   | `GITHUB_TOKEN` の既定は読み取りだけ。`GITHUB_TOKEN` による PR の作成・承認を禁止する                                                                                                                                           |
+| GitHub App       | Renovate と Claude をこのリポジトリに入れる (それぞれの App の設定の Repository access で追加する)                                                                                                                             |
+| issue・PR の雛形 | アカウントの既定 ([msageha/.github](https://github.com/msageha/.github)) を使う                                                                                                                                                |
+| secret           | `CLAUDE_CODE_OAUTH_TOKEN` をリポジトリの secret にする (下のコマンド)                                                                                                                                                          |
+| main の保護      | ruleset「Protect main」で、変更を PR の squash merge に限り、`prek`・`actions-lint / zizmor`・`actions-lint / arbitre`・`gitleaks / gitleaks`・`pr-title / pr-title` の成功を必須にする。main への commit は git hook も止める |
+| secret の検出    | secret scanning と push protection を有効にする。commit 時の hook と CI の gitleaks でも検出する                                                                                                                               |
+| 脆弱性の報告     | private vulnerability reporting を有効にし、公開の issue を使わずに報告を受ける                                                                                                                                                |
 
 ```sh
 claude setup-token
@@ -151,7 +151,7 @@ Python の lint・整形・型を検査する
 
 - **Usage:** `pre-commit`
 
-全ファイルに pre-commit の hook を実行する (CI の prek job のうち online の検査を除く部分)
+全ファイルに pre-commit の hook を実行する (CI の prek job と同じ検査)
 
 ## `start`
 
